@@ -817,6 +817,24 @@ function addTyping(){
 }
 function removeTyping(){const el=document.getElementById('typingInd');if(el)el.remove();}
 
+function buildDemoCoachReply(message){
+  const s=STATES[currentStateIdx];
+  const msg=message.toLowerCase();
+  let guidance='';
+  if(/sleep|night|tired|exhaust/.test(msg)){
+    guidance='Your evening pattern usually settles when you dim stimulation for 20 minutes and do one slow 4-7-8 round.';
+  }else if(/focus|work|study|interview|meeting/.test(msg)){
+    guidance='To protect focus, keep one 25-minute block distraction-free, then take a 2-minute breathing reset before the next block.';
+  }else if(/anx|stress|overwhelm|panic|nervous/.test(msg)){
+    guidance='Start with three slow exhales longer than inhales; that usually lowers sympathetic load and steadies your signal.';
+  }else if(/calm|better|good|great|happy/.test(msg)){
+    guidance='You are in a stable window, so this is a good time to anchor the state with one intentional breath cycle and a short walk.';
+  }else{
+    guidance='Try a 90-second reset: inhale 4, exhale 6, shoulders down, attention on breath and ring light rhythm.';
+  }
+  return `You are currently in **${s.name} / ${s.word}** — HRV ${s.hrv}ms, EDA ${s.eda}\u03bcS, SpO\u2082 ${s.spo2}, skin temp ${s.temp}. ${guidance} Would you like a quick routine for the next 5 minutes?`;
+}
+
 async function sendCoachMessage(){
   const input=document.getElementById('coachInput');
   const text=input.value.trim();if(!text)return;
@@ -825,21 +843,12 @@ async function sendCoachMessage(){
   addCoachMsg(text,'user');
   coachHistory.push({role:'user',content:text});
   addTyping();
-  try{
-    const res=await fetch('https://api.anthropic.com/v1/messages',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,system:buildSysPrompt(),messages:coachHistory})
-    });
-    const data=await res.json();
-    removeTyping();
-    const reply=data.content?.[0]?.text||"I'm here. Tell me more.";
-    addCoachMsg(reply,'coach');
-    coachHistory.push({role:'assistant',content:reply});
-  }catch(e){
-    removeTyping();
-    addCoachMsg("Connection issue — check network and try again.",'coach');
-  }
+  // Production note: real AI coaching must call a server endpoint. Never expose AI API keys in browser code.
+  await new Promise(resolve=>setTimeout(resolve,650));
+  removeTyping();
+  const reply=buildDemoCoachReply(text);
+  addCoachMsg(reply,'coach');
+  coachHistory.push({role:'assistant',content:reply});
 }
 function handleCoachKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendCoachMessage();}}
 function sendSuggested(el){document.getElementById('coachInput').value=el.textContent;sendCoachMessage();}
