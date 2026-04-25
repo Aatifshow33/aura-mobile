@@ -1,53 +1,71 @@
-/**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://reactnativeunistyles.vercel.app), etc.
- */
+export const AURA = {
+  // Backgrounds (darkest to lightest)
+  bg: '#080808',
+  bg2: '#0d0d0d',
+  bg3: '#111111',
+  bg4: '#161616',
+  bg5: '#1c1c1c',
 
-import { Platform } from 'react-native';
+  // Text
+  white: '#f5f2ed',
+  white2: '#d0cdc8',
+  muted: '#666666',
+  muted2: '#444444',
 
-const tintColorLight = '#0a7ea4';
-const tintColorDark = '#fff';
+  // State: Amber / Focus
+  amber: '#c9a96e',
+  amber2: '#e8c870',
+  amberBg: '#1a1507',
+  amberBorder: 'rgba(201,169,110,0.3)',
+
+  // State: Arctic / Calm
+  arctic: '#6eb5c9',
+  arctic2: '#a8d8e8',
+  arcticBg: '#071318',
+  arcticBorder: 'rgba(110,181,201,0.3)',
+
+  // State: Violet / Stress
+  violet: '#9b72cf',
+  violet2: '#c4a8f0',
+  violetBg: '#100b18',
+  violetBorder: 'rgba(155,114,207,0.3)',
+
+  // State: Ember / Anxiety
+  ember: '#cf6868',
+  ember2: '#f09090',
+  emberBg: '#180a0a',
+  emberBorder: 'rgba(207,104,104,0.3)',
+
+  // State: Sage / Joy
+  sage: '#72cf9b',
+  sage2: '#a0e8c0',
+  sageBg: '#081510',
+  sageBorder: 'rgba(114,207,155,0.3)',
+
+  // State: Pearl / Neutral
+  pearl: '#b8b8b8',
+  pearlBg: '#111111',
+
+  // Borders
+  border: '#1c1c1c',
+  border2: '#2a2a2a',
+} as const;
 
 export const Colors = {
   light: {
     text: '#11181C',
-    background: '#fff',
-    tint: tintColorLight,
-    icon: '#687076',
-    tabIconDefault: '#687076',
-    tabIconSelected: tintColorLight,
+    background: AURA.bg,
+    tint: AURA.amber,
+    icon: AURA.muted,
+    tabIconDefault: AURA.muted,
+    tabIconSelected: AURA.amber,
   },
   dark: {
-    text: '#ECEDEE',
-    background: '#151718',
-    tint: tintColorDark,
-    icon: '#9BA1A6',
-    tabIconDefault: '#9BA1A6',
-    tabIconSelected: tintColorDark,
+    text: AURA.white,
+    background: AURA.bg,
+    tint: AURA.amber,
+    icon: AURA.muted,
+    tabIconDefault: AURA.muted,
+    tabIconSelected: AURA.amber,
   },
-};
-
-export const Fonts = Platform.select({
-  ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
-    sans: 'system-ui',
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
-    serif: 'ui-serif',
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
-    rounded: 'ui-rounded',
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
-    mono: 'ui-monospace',
-  },
-  default: {
-    sans: 'normal',
-    serif: 'serif',
-    rounded: 'normal',
-    mono: 'monospace',
-  },
-  web: {
-    sans: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-    serif: "Georgia, 'Times New Roman', serif",
-    rounded: "'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif",
-    mono: "SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
-  },
-});
+} as const;
