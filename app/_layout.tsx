@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router';
+import { Stack, router, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { View } from 'react-native';
@@ -16,6 +16,7 @@ import {
   DMSans_500Medium,
 } from '@expo-google-fonts/dm-sans';
 import { AuraProvider } from '@/context/aura-context';
+import { useAuth } from '@/hooks/use-auth';
 import { AURA } from '@/constants/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -23,6 +24,26 @@ SplashScreen.preventAutoHideAsync();
 export const unstable_settings = {
   anchor: '(tabs)',
 };
+
+function AuthGuard({ children }: { children: React.ReactNode }) {
+  const { session, loading } = useAuth();
+  const segments = useSegments();
+
+  useEffect(() => {
+    if (loading) return;
+
+    const inAuthGroup = (segments[0] as string) === '(auth)';
+
+    if (!session && !inAuthGroup) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      router.replace('/(auth)/sign-in' as any);
+    } else if (session && inAuthGroup) {
+      router.replace('/(tabs)');
+    }
+  }, [session, loading, segments]);
+
+  return <>{children}</>;
+}
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -47,17 +68,20 @@ export default function RootLayout() {
 
   return (
     <AuraProvider>
-      <View style={{ flex: 1, backgroundColor: AURA.bg }}>
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: AURA.bg },
-          }}
-        >
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        </Stack>
-        <StatusBar style="light" backgroundColor={AURA.bg} />
-      </View>
+      <AuthGuard>
+        <View style={{ flex: 1, backgroundColor: AURA.bg }}>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: AURA.bg },
+            }}
+          >
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+          </Stack>
+          <StatusBar style="light" backgroundColor={AURA.bg} />
+        </View>
+      </AuthGuard>
     </AuraProvider>
   );
 }

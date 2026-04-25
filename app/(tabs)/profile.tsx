@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,10 +6,17 @@ import {
   TouchableOpacity,
   StyleSheet,
   Animated,
+  Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAura } from '@/context/aura-context';
+import { useAuth } from '@/hooks/use-auth';
+import { supabase } from '@/lib/supabase';
 import { AURA } from '@/constants/theme';
+import type { Database } from '@/types/database';
+
+type Profile = Database['public']['Tables']['profiles']['Row'];
 
 const COLOR_SWATCHES = [
   { gradient: [AURA.amber2, AURA.amber] },
@@ -17,16 +24,21 @@ const COLOR_SWATCHES = [
   { gradient: [AURA.violet2, AURA.violet] },
   { gradient: ['#f0b090', '#d4907a'] },
   { gradient: [AURA.sage2, AURA.sage] },
-  { gradient: [AURA.amber, AURA.violet] }, // prismatic
+  { gradient: [AURA.amber, AURA.violet] },
 ];
 
-function Toggle({ initial = false }: { initial?: boolean }) {
-  const [on, setOn] = useState(initial);
-  const pos = React.useRef(new Animated.Value(initial ? 1 : 0)).current;
+function Toggle({
+  value,
+  onChange,
+}: {
+  value: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  const pos = React.useRef(new Animated.Value(value ? 1 : 0)).current;
 
   const toggle = () => {
-    const next = !on;
-    setOn(next);
+    const next = !value;
+    onChange(next);
     Animated.timing(pos, {
       toValue: next ? 1 : 0,
       duration: 200,
@@ -38,7 +50,7 @@ function Toggle({ initial = false }: { initial?: boolean }) {
     <TouchableOpacity
       onPress={toggle}
       activeOpacity={0.9}
-      style={[styles.toggle, on && styles.toggleOn]}
+      style={[styles.toggle, value && styles.toggleOn]}
     >
       <Animated.View
         style={[
@@ -61,8 +73,41 @@ function Toggle({ initial = false }: { initial?: boolean }) {
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
-  const { showOnboarding } = useAura();
-  const [activeSwatchIdx, setActiveSwatchIdx] = useState(0);
+  const { showOnboarding, settings, updateSettings } = useAura();
+  const { user } = useAuth();
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', user.id)
+      .single()
+      .then(({ data }) => { if (data) setProfile(data); });
+  }, [user]);
+
+  const handleSignOut = () => {
+    Alert.alert('Sign out', 'Are you sure you want to sign out?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Sign out',
+        style: 'destructive',
+        onPress: async () => {
+          setSigningOut(true);
+          await supabase.auth.signOut();
+          // Root layout AuthGuard will redirect to sign-in automatically
+        },
+      },
+    ]);
+  };
+
+  const displayName = profile?.name || user?.email?.split('@')[0] || '—';
+  const avatarLetter = displayName[0]?.toUpperCase() ?? '?';
+  const tier = profile?.tier ?? 'Arctic';
+  const ringNumber = profile?.ring_number ? `Ring #${profile.ring_number}` : 'Ring not paired';
+  const ringModel = profile?.ring_model ?? 'AURA Arctic';
 
   return (
     <ScrollView
@@ -73,11 +118,11 @@ export default function ProfileScreen() {
       {/* Profile header */}
       <View style={styles.profileHeader}>
         <View style={styles.avatar}>
-          <Text style={styles.avatarLetter}>J</Text>
+          <Text style={styles.avatarLetter}>{avatarLetter}</Text>
         </View>
-        <Text style={styles.profileName}>Jordan Reeve</Text>
+        <Text style={styles.profileName}>{displayName}</Text>
         <View style={styles.tierBadge}>
-          <Text style={styles.tierText}>Arctic · Ring #4,218</Text>
+          <Text style={styles.tierText}>{tier} · {ringNumber}</Text>
         </View>
       </View>
 
@@ -86,15 +131,12 @@ export default function ProfileScreen() {
         <Text style={styles.cardLabel}>Ring status</Text>
         {[
           { label: 'Battery', value: '41 days remaining', style: 'good' },
-          { label: 'Model', value: 'AURA Arctic', style: 'normal' },
+          { label: 'Model', value: ringModel, style: 'normal' },
           { label: 'Firmware', value: 'v2.1.4 ✓', style: 'normal' },
           { label: 'Connected', value: '● Active', style: 'good' },
           { label: 'AURA Insight', value: '2 months remaining', style: 'warn' },
         ].map((row, i) => (
-          <View
-            key={i}
-            style={[styles.ringRow, i < 4 && styles.ringRowBorder]}
-          >
+          <View key={i} style={[styles.ringRow, i < 4 && styles.ringRowBorder]}>
             <Text style={styles.ringLabel}>{row.label}</Text>
             <Text
               style={[
@@ -121,16 +163,14 @@ export default function ProfileScreen() {
         {COLOR_SWATCHES.map((sw, i) => (
           <TouchableOpacity
             key={i}
-            onPress={() => setActiveSwatchIdx(i)}
+            onPress={() => updateSettings({ activeSwatchIdx: i })}
             activeOpacity={0.8}
-            style={[styles.swatchWrap, i === activeSwatchIdx && styles.swatchActive]}
+            style={[
+              styles.swatchWrap,
+              i === settings.activeSwatchIdx && styles.swatchActive,
+            ]}
           >
-            <View
-              style={[
-                styles.swatch,
-                { backgroundColor: sw.gradient[0] },
-              ]}
-            />
+            <View style={[styles.swatch, { backgroundColor: sw.gradient[0] }]} />
           </TouchableOpacity>
         ))}
       </View>
@@ -148,7 +188,18 @@ export default function ProfileScreen() {
             </View>
             <Text style={styles.settingsLabel}>LED intensity</Text>
           </View>
-          <Text style={styles.settingsRight}>High</Text>
+          <TouchableOpacity
+            onPress={() => {
+              const cycle: Record<string, 'Low' | 'Medium' | 'High'> = {
+                Low: 'Medium',
+                Medium: 'High',
+                High: 'Low',
+              };
+              updateSettings({ ledIntensity: cycle[settings.ledIntensity] });
+            }}
+          >
+            <Text style={styles.settingsRight}>{settings.ledIntensity}</Text>
+          </TouchableOpacity>
         </View>
 
         <View style={styles.settingsItem}>
@@ -158,7 +209,10 @@ export default function ProfileScreen() {
             </View>
             <Text style={styles.settingsLabel}>State notifications</Text>
           </View>
-          <Toggle initial />
+          <Toggle
+            value={settings.notificationsEnabled}
+            onChange={(v) => updateSettings({ notificationsEnabled: v })}
+          />
         </View>
 
         <View style={styles.settingsItem}>
@@ -168,11 +222,14 @@ export default function ProfileScreen() {
             </View>
             <Text style={styles.settingsLabel}>Privacy mode</Text>
           </View>
-          <Toggle />
+          <Toggle
+            value={settings.privacyMode}
+            onChange={(v) => updateSettings({ privacyMode: v })}
+          />
         </View>
 
         <TouchableOpacity
-          style={[styles.settingsItem, { marginBottom: 0 }]}
+          style={styles.settingsItem}
           onPress={showOnboarding}
           activeOpacity={0.7}
         >
@@ -183,6 +240,25 @@ export default function ProfileScreen() {
             <Text style={styles.settingsLabel}>Onboarding</Text>
           </View>
           <Text style={[styles.settingsRight, { color: AURA.amber }]}>Replay →</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.settingsItem, { marginBottom: 0 }]}
+          onPress={handleSignOut}
+          activeOpacity={0.7}
+          disabled={signingOut}
+        >
+          <View style={styles.settingsLeft}>
+            <View style={styles.settingsIcon}>
+              <Text style={{ fontSize: 13 }}>↩</Text>
+            </View>
+            <Text style={[styles.settingsLabel, { color: AURA.ember }]}>Sign out</Text>
+          </View>
+          {signingOut ? (
+            <ActivityIndicator size="small" color={AURA.ember} />
+          ) : (
+            <Text style={[styles.settingsRight, { color: AURA.ember }]}>→</Text>
+          )}
         </TouchableOpacity>
       </View>
 

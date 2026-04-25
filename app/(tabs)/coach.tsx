@@ -27,23 +27,6 @@ const SUGGESTED_PROMPTS = [
   "What's my best time for creative work?",
 ];
 
-function buildDemoReply(message: string, stateName: string, stateWord: string, hrv: number, eda: number, spo2: string, temp: string): string {
-  const msg = message.toLowerCase();
-  let guidance = '';
-  if (/sleep|night|tired|exhaust/.test(msg)) {
-    guidance = 'Your evening pattern usually settles when you dim stimulation for 20 minutes and do one slow 4-7-8 round.';
-  } else if (/focus|work|study|interview|meeting/.test(msg)) {
-    guidance = 'To protect focus, keep one 25-minute block distraction-free, then take a 2-minute breathing reset before the next block.';
-  } else if (/anx|stress|overwhelm|panic|nervous/.test(msg)) {
-    guidance = 'Start with three slow exhales longer than inhales; that usually lowers sympathetic load and steadies your signal.';
-  } else if (/calm|better|good|great|happy/.test(msg)) {
-    guidance = 'You\'re in a stable window — a good time to anchor the state with one intentional breath cycle and a short walk.';
-  } else {
-    guidance = 'Try a 90-second reset: inhale 4, exhale 6, shoulders down, attention on breath and ring light rhythm.';
-  }
-  return `You're currently in **${stateName} / ${stateWord}** — HRV ${hrv}ms, EDA ${eda}μS, SpO₂ ${spo2}, skin temp ${temp}. ${guidance} Would you like a quick routine for the next 5 minutes?`;
-}
-
 function parseBold(text: string): React.ReactNode[] {
   const parts = text.split(/\*\*(.*?)\*\*/g);
   return parts.map((p, i) =>
@@ -58,7 +41,11 @@ function parseBold(text: string): React.ReactNode[] {
 }
 
 function TypingIndicator() {
-  const dots = [useRef(new Animated.Value(1)).current, useRef(new Animated.Value(1)).current, useRef(new Animated.Value(1)).current];
+  const dots = [
+    useRef(new Animated.Value(1)).current,
+    useRef(new Animated.Value(1)).current,
+    useRef(new Animated.Value(1)).current,
+  ];
 
   useEffect(() => {
     dots.forEach((dot, i) => {
@@ -109,13 +96,14 @@ const typingStyles = StyleSheet.create({
 
 export default function CoachScreen() {
   const insets = useSafeAreaInsets();
-  const { currentState, liveHRV } = useAura();
+  const { currentState, liveHRV, liveCoherence } = useAura();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(true);
   const scrollRef = useRef<ScrollView>(null);
   const initialized = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!initialized.current) {
@@ -130,30 +118,78 @@ export default function CoachScreen() {
     }
   }, []);
 
-  const sendMessage = useCallback(async (text: string) => {
-    if (!text.trim()) return;
-    const userMsg: Message = { id: String(Date.now()), role: 'user', text: text.trim() };
-    setMessages((prev) => [...prev, userMsg]);
-    setInput('');
-    setShowSuggestions(false);
-    setIsTyping(true);
-    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+  const sendMessage = useCallback(
+    async (text: string) => {
+      if (!text.trim() || isTyping) return;
 
-    await new Promise((r) => setTimeout(r, 700 + Math.random() * 400));
+      const userMsg: Message = { id: String(Date.now()), role: 'user', text: text.trim() };
+      const coachId = String(Date.now() + 1);
 
-    const reply = buildDemoReply(
-      text,
-      currentState.name,
-      currentState.word,
-      liveHRV,
-      currentState.eda,
-      currentState.spo2,
-      currentState.temp,
-    );
-    setIsTyping(false);
-    setMessages((prev) => [...prev, { id: String(Date.now() + 1), role: 'coach', text: reply }]);
-    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
-  }, [currentState, liveHRV]);
+      setMessages((prev) => [...prev, userMsg]);
+      setInput('');
+      setShowSuggestions(false);
+      setIsTyping(true);
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+
+      const history = [...messages, userMsg].map((m) => ({
+        role: m.role === 'coach' ? ('assistant' as const) : ('user' as const),
+        content: m.text,
+      }));
+
+      const context = {
+        stateName: currentState.name,
+        stateWord: currentState.word,
+        hrv: liveHRV,
+        eda: currentState.eda,
+        spo2: currentState.spo2,
+        temp: currentState.temp,
+        coherence: liveCoherence,
+      };
+
+      abortRef.current = new AbortController();
+
+      try {
+        const res = await fetch('/api/coach', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages: history, context }),
+          signal: abortRef.current.signal,
+        });
+
+        if (!res.ok || !res.body) throw new Error('No response');
+
+        setIsTyping(false);
+        setMessages((prev) => [...prev, { id: coachId, role: 'coach', text: '' }]);
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let accumulated = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          accumulated += decoder.decode(value, { stream: true });
+          const snapshot = accumulated;
+          setMessages((prev) =>
+            prev.map((m) => (m.id === coachId ? { ...m, text: snapshot } : m)),
+          );
+          setTimeout(() => scrollRef.current?.scrollToEnd({ animated: false }), 0);
+        }
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === 'AbortError') return;
+        setIsTyping(false);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: coachId,
+            role: 'coach',
+            text: "I couldn't reach the server right now. Check your connection and try again.",
+          },
+        ]);
+      }
+    },
+    [currentState, liveHRV, liveCoherence, messages, isTyping],
+  );
 
   return (
     <KeyboardAvoidingView
@@ -185,7 +221,9 @@ export default function CoachScreen() {
                 <Text style={styles.coachAvatarText}>✦</Text>
               </View>
               <View style={styles.coachBubble}>
-                <Text style={styles.coachText}>{parseBold(msg.text)}</Text>
+                <Text style={styles.coachText}>
+                  {msg.text ? parseBold(msg.text) : null}
+                </Text>
               </View>
             </View>
           ) : (
@@ -198,7 +236,6 @@ export default function CoachScreen() {
         )}
         {isTyping && <TypingIndicator />}
 
-        {/* Suggested prompts */}
         {showSuggestions && (
           <View style={styles.suggestions}>
             {SUGGESTED_PROMPTS.map((p) => (
@@ -230,11 +267,21 @@ export default function CoachScreen() {
           blurOnSubmit={false}
         />
         <TouchableOpacity
-          style={styles.sendBtn}
+          style={[styles.sendBtn, isTyping && { opacity: 0.4 }]}
           onPress={() => sendMessage(input)}
           activeOpacity={0.8}
+          disabled={isTyping}
         >
-          <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#080808" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+          <Svg
+            width={15}
+            height={15}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="#080808"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             <Line x1="22" y1="2" x2="11" y2="13" />
             <Polygon points="22 2 15 22 11 13 2 9 22 2" fill="#080808" stroke="none" />
           </Svg>
@@ -278,9 +325,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     color: AURA.amber,
   },
-  messages: {
-    flex: 1,
-  },
+  messages: { flex: 1 },
   messagesContent: {
     padding: 16,
     gap: 10,
@@ -301,10 +346,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  coachAvatarText: {
-    fontSize: 10,
-    color: AURA.amber,
-  },
+  coachAvatarText: { fontSize: 10, color: AURA.amber },
   coachBubble: {
     flex: 1,
     maxWidth: 285,
@@ -342,10 +384,7 @@ const styles = StyleSheet.create({
     color: AURA.amber,
     lineHeight: 21,
   },
-  suggestions: {
-    gap: 6,
-    marginTop: 4,
-  },
+  suggestions: { gap: 6, marginTop: 4 },
   suggestionBtn: {
     backgroundColor: AURA.bg2,
     borderWidth: 0.5,
