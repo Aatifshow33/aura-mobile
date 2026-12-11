@@ -52,7 +52,7 @@ export default function TodayScreen() {
     >
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.greeting}>{greeting}, Jordan.</Text>
+        <Text style={styles.greeting}>{greeting}</Text>
         <Text style={styles.date}>{dateStr}</Text>
       </View>
 
@@ -65,7 +65,7 @@ export default function TodayScreen() {
             { backgroundColor: currentState.color, opacity: 0.12 },
           ]}
         />
-        <Text style={styles.cardLabel}>Current state</Text>
+        <Text style={styles.cardLabel}>Simulated ring state</Text>
         <View style={styles.stateRow}>
           <AuraRing state={currentState} size={68} ledCount={16} />
           <View style={styles.stateInfo}>
@@ -118,7 +118,7 @@ export default function TodayScreen() {
 
       {/* Today's Emotional Arc */}
       <View style={styles.arcCard}>
-        <Text style={styles.arcTitle}>Today's emotional arc</Text>
+        <Text style={styles.arcTitle}>Today&apos;s emotional arc</Text>
         <View style={styles.arcBars}>
           {ARC_DATA.map((d, i) => (
             <View

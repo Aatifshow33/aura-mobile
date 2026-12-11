@@ -96,7 +96,7 @@ export default function BreatheScreen() {
     pulse.start();
     pulse2.start();
     return () => { pulse.stop(); pulse2.stop(); };
-  }, []);
+  }, [pulseAnim, pulseAnim2]);
 
   const stopSession = useCallback(() => {
     runningRef.current = false;

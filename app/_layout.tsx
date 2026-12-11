@@ -35,8 +35,7 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     const inAuthGroup = (segments[0] as string) === '(auth)';
 
     if (!session && !inAuthGroup) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      router.replace('/(auth)/sign-in' as any);
+      router.replace('/(auth)/sign-in');
     } else if (session && inAuthGroup) {
       router.replace('/(tabs)');
     }
