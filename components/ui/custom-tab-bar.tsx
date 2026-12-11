@@ -4,12 +4,11 @@ import {
   TouchableOpacity,
   Text,
   StyleSheet,
-  Platform,
 } from 'react-native';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AURA } from '@/constants/theme';
-import Svg, { Path, Circle, Line, Polyline, Polygon, Rect } from 'react-native-svg';
+import Svg, { Path, Circle, Polyline } from 'react-native-svg';
 
 const TAB_ICONS: Record<string, (color: string) => React.ReactNode> = {
   index: (c) => (

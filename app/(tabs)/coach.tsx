@@ -11,6 +11,8 @@ import {
   Animated,
 } from 'react-native';
 import Svg, { Line, Polygon } from 'react-native-svg';
+import { fetch } from 'expo/fetch';
+import { supabase } from '@/lib/supabase';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAura } from '@/context/aura-context';
 import { AURA } from '@/constants/theme';
@@ -41,14 +43,10 @@ function parseBold(text: string): React.ReactNode[] {
 }
 
 function TypingIndicator() {
-  const dots = [
-    useRef(new Animated.Value(1)).current,
-    useRef(new Animated.Value(1)).current,
-    useRef(new Animated.Value(1)).current,
-  ];
+  const [dots] = useState(() => Array.from({ length: 3 }, () => new Animated.Value(1)));
 
   useEffect(() => {
-    dots.forEach((dot, i) => {
+    const loops = dots.map((dot, i) => {
       const loop = Animated.loop(
         Animated.sequence([
           Animated.delay(i * 150),
@@ -58,8 +56,10 @@ function TypingIndicator() {
         ]),
       );
       loop.start();
+      return loop;
     });
-  }, []);
+    return () => loops.forEach((loop) => loop.stop());
+  }, [dots]);
 
   return (
     <View style={typingStyles.row}>
@@ -112,15 +112,17 @@ export default function CoachScreen() {
         {
           id: '0',
           role: 'coach',
-          text: `I can see your ring right now. You're in **${currentState.name} / ${currentState.word}** — HRV at ${liveHRV}ms, EDA ${currentState.eda}μS. What's on your mind?`,
+          text: `Here is the demo ring state: **${currentState.name} / ${currentState.word}** — HRV at ${liveHRV}ms, EDA ${currentState.eda}μS. What's on your mind?`,
         },
       ]);
     }
-  }, []);
+  }, [currentState.eda, currentState.name, currentState.word, liveHRV]);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   const sendMessage = useCallback(
     async (text: string) => {
-      if (!text.trim() || isTyping) return;
+      if (!text.trim() || abortRef.current) return;
 
       const userMsg: Message = { id: String(Date.now()), role: 'user', text: text.trim() };
       const coachId = String(Date.now() + 1);
@@ -131,7 +133,7 @@ export default function CoachScreen() {
       setIsTyping(true);
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
 
-      const history = [...messages, userMsg].map((m) => ({
+      const history = [...messages.filter((message) => message.id !== '0'), userMsg].slice(-20).map((m) => ({
         role: m.role === 'coach' ? ('assistant' as const) : ('user' as const),
         content: m.text,
       }));
@@ -149,16 +151,22 @@ export default function CoachScreen() {
       abortRef.current = new AbortController();
 
       try {
-        const res = await fetch('/api/coach', {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) throw new Error('Session unavailable');
+        const apiOrigin = process.env.EXPO_PUBLIC_API_URL;
+        const endpoint = Platform.OS === 'web' ? '/api/coach' : new URL('/api/coach', apiOrigin).href;
+        if (Platform.OS !== 'web' && !__DEV__ && !endpoint.startsWith('https://')) {
+          throw new Error('Secure Coach endpoint required');
+        }
+        const res = await fetch(endpoint, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
           body: JSON.stringify({ messages: history, context }),
           signal: abortRef.current.signal,
         });
 
         if (!res.ok || !res.body) throw new Error('No response');
 
-        setIsTyping(false);
         setMessages((prev) => [...prev, { id: coachId, role: 'coach', text: '' }]);
 
         const reader = res.body.getReader();
@@ -177,18 +185,20 @@ export default function CoachScreen() {
         }
       } catch (err: unknown) {
         if (err instanceof Error && err.name === 'AbortError') return;
-        setIsTyping(false);
         setMessages((prev) => [
-          ...prev,
+          ...prev.filter((message) => message.id !== coachId),
           {
             id: coachId,
             role: 'coach',
             text: "I couldn't reach the server right now. Check your connection and try again.",
           },
         ]);
+      } finally {
+        setIsTyping(false);
+        abortRef.current = null;
       }
     },
-    [currentState, liveHRV, liveCoherence, messages, isTyping],
+    [currentState, liveHRV, liveCoherence, messages],
   );
 
   return (
@@ -200,9 +210,9 @@ export default function CoachScreen() {
       {/* Header */}
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <Text style={styles.heading}>AURA Coach</Text>
-        <Text style={styles.subheading}>AI · reads your live biometrics</Text>
+        <Text style={styles.subheading}>AI · simulated ring readings</Text>
         <View style={styles.liveTag}>
-          <Text style={styles.liveTagText}>Live session</Text>
+          <Text style={styles.liveTagText}>Demo readings</Text>
         </View>
       </View>
 
@@ -234,7 +244,7 @@ export default function CoachScreen() {
             </View>
           ),
         )}
-        {isTyping && <TypingIndicator />}
+        {isTyping && messages[messages.length - 1]?.role === 'user' && <TypingIndicator />}
 
         {showSuggestions && (
           <View style={styles.suggestions}>

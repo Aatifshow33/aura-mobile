@@ -133,7 +133,7 @@ export default function InsightsScreen() {
           <Text style={styles.patternName}>Morning calm streak</Text>
         </View>
         <Text style={styles.patternBody}>
-          You've been in Arctic (Calm) every morning this week between 7–9am —
+          You&apos;ve been in Arctic (Calm) every morning this week between 7–9am —
           aligning with your highest HRV. Protecting this window could be your
           most valuable habit.
         </Text>

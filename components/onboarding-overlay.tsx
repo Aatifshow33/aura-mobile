@@ -1,11 +1,10 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
   Animated,
-  Dimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAura } from '@/context/aura-context';
@@ -13,29 +12,27 @@ import { AuraRing } from '@/components/aura-ring';
 import { STATES } from '@/constants/states';
 import { AURA } from '@/constants/theme';
 
-const { width } = Dimensions.get('window');
-
 const STEPS = [
   {
     label: 'Welcome',
     subtitle:
-      'Your emotions, made visible. AURA reads your nervous system and translates it into living light.',
+      'Explore AURA with simulated ring readings and sample state patterns.',
   },
   {
-    label: 'Pair your ring',
-    subtitle: 'Hold your AURA ring near your phone to pair via Bluetooth.',
+    label: 'Explore the demo ring',
+    subtitle: 'Preview how the ring displays a sample state.',
   },
   {
     label: "You're ready",
     subtitle:
-      "You're all set. Your ring is connected and reading your state right now.",
+      "You can now explore the dashboard and try the Coach with demo readings.",
   },
 ];
 
 const FEATURES = [
   { icon: '◉', text: '16 photonic LEDs across 6 emotional states' },
   { icon: '〜', text: 'HRV, SpO₂, EDA and temperature sensors' },
-  { icon: '✦', text: 'AI coaching, personalized to your biometrics' },
+  { icon: '✦', text: 'AI coaching with sample ring readings' },
 ];
 
 const ONBOARD_STATE = STATES[0];
@@ -46,16 +43,7 @@ export function OnboardingOverlay() {
   const insets = useSafeAreaInsets();
 
   const [step, setStep] = useState(0);
-  const [scanFound, setScanFound] = useState(false);
   const opacity = useRef(new Animated.Value(1)).current;
-
-  useEffect(() => {
-    if (step === 1) {
-      setScanFound(false);
-      const t = setTimeout(() => setScanFound(true), 2200);
-      return () => clearTimeout(t);
-    }
-  }, [step]);
 
   if (onboardingDone) return null;
 
@@ -113,7 +101,7 @@ export function OnboardingOverlay() {
             <Text style={styles.btnText}>Get started</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={handleDismiss} activeOpacity={0.7}>
-            <Text style={styles.skipText}>I'll explore on my own</Text>
+            <Text style={styles.skipText}>I&apos;ll explore on my own</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -124,21 +112,21 @@ export function OnboardingOverlay() {
           <View style={styles.pairBox}>
             <View style={styles.scanRingWrap}>
               <AuraRing
-                state={scanFound ? ONBOARD_STATE_CALM : ONBOARD_STATE}
+                state={ONBOARD_STATE_CALM}
                 size={64}
                 ledCount={12}
               />
             </View>
-            <Text style={[styles.scanStatus, scanFound && styles.scanFound]}>
-              {scanFound ? '✓ AURA Arctic #4,218 found' : 'Scanning for AURA ring…'}
+            <Text style={styles.scanStatus}>
+              AURA Arctic · demo ring
             </Text>
           </View>
           <TouchableOpacity
-            style={[styles.btn, !scanFound && styles.btnDisabled]}
-            onPress={scanFound ? handleNext : undefined}
+            style={styles.btn}
+            onPress={handleNext}
             activeOpacity={0.85}
           >
-            <Text style={styles.btnText}>{scanFound ? 'Connect ring' : 'Connecting…'}</Text>
+            <Text style={styles.btnText}>Use demo ring</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={handleNext} activeOpacity={0.7}>
             <Text style={styles.skipText}>Skip — demo mode</Text>
@@ -151,7 +139,7 @@ export function OnboardingOverlay() {
           <Text style={styles.subtitle}>{STEPS[2].subtitle}</Text>
           <View style={styles.pairBox}>
             <AuraRing state={ONBOARD_STATE_CALM} size={64} ledCount={12} />
-            <Text style={styles.scanFound}>✓ AURA Arctic #4,218 connected</Text>
+            <Text style={styles.scanFound}>AURA Arctic demo ready</Text>
           </View>
           <TouchableOpacity style={styles.btn} onPress={handleDismiss} activeOpacity={0.85}>
             <Text style={styles.btnText}>Enter AURA</Text>
@@ -256,9 +244,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: 'center',
     marginBottom: 10,
-  },
-  btnDisabled: {
-    opacity: 0.5,
   },
   btnText: {
     fontFamily: 'DMSans_500Medium',

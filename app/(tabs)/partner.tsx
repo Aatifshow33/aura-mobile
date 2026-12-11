@@ -33,7 +33,7 @@ function BlinkDot({ color }: { color: string }) {
     );
     loop.start();
     return () => loop.stop();
-  }, []);
+  }, [opacity]);
   return (
     <Animated.View
       style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color, opacity }}
@@ -49,7 +49,7 @@ function ResonanceBar({ value }: { value: number }) {
       duration: 1500,
       useNativeDriver: false,
     }).start();
-  }, [value]);
+  }, [value, widthAnim]);
   return (
     <View style={resStyles.outer}>
       <Animated.View
@@ -197,7 +197,7 @@ export default function PartnerScreen() {
 
       {/* Sync timeline */}
       <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Today's sync moments</Text>
+        <Text style={styles.sectionTitle}>Today&apos;s sync moments</Text>
         <Text style={styles.sectionAction}>All time</Text>
       </View>
 
